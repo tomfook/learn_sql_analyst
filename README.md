@@ -29,9 +29,42 @@
    - JOIN（テーブル結合）
    - 実践的な分析例
 
+## スライドの閲覧
+
+### 生成済みHTMLファイル
+
+`sql_lecture_slides.html` をWebブラウザで開くだけでスライドが表示されます。
+
+### GitHub Pagesでの公開
+
+このリポジトリでは、GitHub Actionsにより自動的にHTMLが生成されます。
+Rmarkdownファイル（`.Rmd`）を編集してプッシュすると、自動的にHTMLが更新されます。
+
 ## スライドの生成方法
 
-### 必要な環境
+### 方法1: 自動生成（推奨）
+
+GitHub Actionsが自動的にHTMLを生成します。
+
+1. `sql_lecture_slides.Rmd` を編集
+2. GitHubにプッシュ
+3. GitHub Actionsが自動的にHTMLを生成してコミット
+
+### 方法2: 簡単スクリプト
+
+提供されているスクリプトを使用：
+
+```bash
+# シェルスクリプトを使用
+./render.sh
+
+# または直接Rスクリプトを実行
+Rscript render.R
+```
+
+### 方法3: 手動生成
+
+#### 必要な環境
 
 - R (バージョン 4.0以上推奨)
 - RStudio (推奨)
@@ -41,13 +74,11 @@
   - `RSQLite`
   - `knitr`
 
-### パッケージのインストール
+#### パッケージのインストール
 
 ```r
 install.packages(c("rmarkdown", "DBI", "RSQLite", "knitr"))
 ```
-
-### スライドの生成
 
 #### RStudioを使用する場合
 
@@ -86,10 +117,16 @@ Rscript -e "rmarkdown::render('sql_lecture_slides.Rmd')"
 
 ```
 .
-├── README.md                    # このファイル
-├── sql_lecture_slides.Rmd      # スライドのソースファイル
-├── styles.css                  # スライドのスタイルシート
-└── sql_lecture_slides.html     # 生成されるスライド（初回生成後）
+├── .github/
+│   └── workflows/
+│       └── render-rmarkdown.yml    # 自動レンダリング設定
+├── .gitignore                      # Git除外設定
+├── README.md                       # このファイル
+├── sql_lecture_slides.Rmd          # スライドのソースファイル
+├── sql_lecture_slides.html         # 生成されたHTMLスライド
+├── styles.css                      # スライドのスタイルシート
+├── render.R                        # レンダリングスクリプト（R）
+└── render.sh                       # レンダリングスクリプト（Shell）
 ```
 
 ## スライドのカスタマイズ

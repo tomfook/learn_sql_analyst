@@ -6,6 +6,7 @@
 
 # 生成されたファイル
 *.html
+!sql_lecture_slides.html
 *_files/
 *_cache/
 
