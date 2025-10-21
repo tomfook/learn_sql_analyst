@@ -1,0 +1,659 @@
+---
+title: "ビジネスアナリストのためのSQL入門"
+subtitle: "データ分析の新しい武器を手に入れよう"
+author: "SQL Lecture"
+date: "`r Sys.Date()`"
+output:
+  ioslides_presentation:
+    widescreen: true
+    smaller: false
+    css: styles.css
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(DBI)
+library(RSQLite)
+
+# サンプルデータベースの作成
+con <- dbConnect(RSQLite::SQLite(), ":memory:")
+
+# 売上テーブル
+sales <- data.frame(
+  sale_id = 1:10,
+  customer_id = c(1, 2, 1, 3, 2, 4, 3, 1, 5, 2),
+  product_name = c("ノートPC", "マウス", "キーボード", "モニター", "ノートPC",
+                   "マウス", "キーボード", "モニター", "ノートPC", "キーボード"),
+  amount = c(120000, 3000, 8000, 45000, 120000,
+             3000, 8000, 45000, 120000, 8000),
+  sale_date = as.Date(c("2024-01-15", "2024-01-16", "2024-01-20", "2024-02-01",
+                        "2024-02-05", "2024-02-10", "2024-02-15", "2024-03-01",
+                        "2024-03-10", "2024-03-15"))
+)
+
+# 顧客テーブル
+customers <- data.frame(
+  customer_id = 1:5,
+  customer_name = c("田中商事", "鈴木物産", "佐藤貿易", "高橋工業", "伊藤電機"),
+  region = c("東京", "大阪", "東京", "名古屋", "福岡"),
+  customer_since = as.Date(c("2020-01-01", "2019-06-15", "2021-03-20",
+                             "2020-08-10", "2022-01-05"))
+)
+
+dbWriteTable(con, "sales", sales, overwrite = TRUE)
+dbWriteTable(con, "customers", customers, overwrite = TRUE)
+```
+
+## 本日の内容
+
+1. **SQLとは何か？** (10分)
+   - データ分析における位置づけ
+
+2. **データベースとは何か？** (10分)
+   - Excelとの違い
+
+3. **SQLの基本** (20分)
+   - 基本的な構文
+
+4. **実践：実務で使う構文** (20分)
+   - 具体的な分析例
+
+---
+
+## なぜSQLを学ぶのか？
+
+<div class="columns-2">
+**Excelの限界**
+
+- 100万行以上の扱いが困難
+- 複数ファイルの統合が煩雑
+- 処理速度が遅くなる
+- 作業の再現性が低い
+
+**SQLの強み**
+
+- 数百万〜数億行も高速処理
+- 複数テーブルを簡単に結合
+- 一度書けば繰り返し実行可能
+- データの更新にも自動対応
+</div>
+
+---
+
+# 1. SQLとは何か？
+
+## SQLとは？
+
+**SQL = Structured Query Language（構造化問い合わせ言語）**
+
+<div class="centered">
+データベースに対して「質問」をするための言語
+</div>
+
+**Excelに例えると...**
+
+- Excelのフィルター機能 → `WHERE句`
+- 並び替え → `ORDER BY句`
+- ピボットテーブル → `GROUP BY句`
+- VLOOKUP → `JOIN句`
+
+<div class="note">
+SQLは「プログラミング」というより「データへの質問の仕方」を学ぶイメージ
+</div>
+
+---
+
+## SQLでできること
+
+1. **データの抽出** - 必要なデータだけを取り出す
+2. **データの集計** - 合計、平均、件数などを計算
+3. **データの結合** - 複数の表を組み合わせる
+4. **データの絞り込み** - 条件に合うデータを探す
+5. **データの並び替え** - 順序を整える
+
+<div class="example">
+例：「2024年1月の売上を顧客別に集計し、金額の多い順に並べる」
+</div>
+
+---
+
+# 2. データベースとは何か？
+
+## データベースの基本概念
+
+**データベース** = データを整理して保管する場所
+
+**テーブル** = Excelのシートに相当
+
+```
+顧客テーブル（customers）
+┌─────────────┬──────────────┬────────┐
+│ customer_id │ customer_name│ region │
+├─────────────┼──────────────┼────────┤
+│      1      │   田中商事    │  東京  │
+│      2      │   鈴木物産    │  大阪  │
+│      3      │   佐藤貿易    │  東京  │
+└─────────────┴──────────────┴────────┘
+```
+
+---
+
+## Excelとデータベースの違い
+
+| 項目 | Excel | データベース |
+|------|-------|-------------|
+| データ量 | 〜100万行 | 数億行でもOK |
+| 複数人での利用 | ファイル共有 | 同時アクセス可 |
+| データの整合性 | 手動管理 | 自動チェック |
+| 処理速度 | 大量データで遅い | 常に高速 |
+| 再現性 | 操作を記録しにくい | SQL文で完全記録 |
+
+---
+
+## テーブルの構造
+
+**行（レコード/Row）** = データ1件分
+
+**列（カラム/Column）** = データ項目
+
+```{r echo=FALSE}
+knitr::kable(head(sales, 5), caption = "売上テーブル（sales）の例")
+```
+
+---
+
+# 3. SQLの基本
+
+## 最も基本的なSELECT文
+
+**すべてのデータを取得する**
+
+```sql
+SELECT * FROM sales;
+```
+
+- `SELECT` = 「選択する」
+- `*` = 「すべての列」
+- `FROM` = 「〜から」
+- `sales` = 「テーブル名」
+
+<div class="note">
+読み方：「salesテーブルからすべての列を選択する」
+</div>
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "SELECT * FROM sales")
+knitr::kable(head(result, 5))
+```
+
+<div class="note">
+全10件のうち最初の5件を表示
+</div>
+
+---
+
+## 必要な列だけを取得
+
+```sql
+SELECT product_name, amount
+FROM sales;
+```
+
+**結果：**
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT product_name, amount
+FROM sales
+")
+knitr::kable(head(result, 5))
+```
+
+---
+
+## WHERE句：条件でデータを絞る
+
+**10,000円以上の売上だけを表示**
+
+```sql
+SELECT product_name, amount
+FROM sales
+WHERE amount >= 10000;
+```
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT product_name, amount
+FROM sales
+WHERE amount >= 10000
+")
+knitr::kable(result)
+```
+
+---
+
+## WHERE句の条件いろいろ
+
+```sql
+-- 金額が10,000円以上
+WHERE amount >= 10000
+
+-- 商品名が「ノートPC」
+WHERE product_name = 'ノートPC'
+
+-- 2024年2月のデータ
+WHERE sale_date >= '2024-02-01'
+  AND sale_date < '2024-03-01'
+
+-- 東京または大阪
+WHERE region IN ('東京', '大阪')
+```
+
+<div class="note">
+`--` はコメント（メモ書き）で、実行されない
+</div>
+
+---
+
+## ORDER BY：並び替え
+
+**金額の大きい順に並べる**
+
+```sql
+SELECT product_name, amount
+FROM sales
+ORDER BY amount DESC;
+```
+
+- `ORDER BY` = 「〜の順に並べる」
+- `DESC` = 「降順（大きい→小さい）」
+- `ASC` = 「昇順（小さい→大きい）」※省略可
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT product_name, amount
+FROM sales
+ORDER BY amount DESC
+")
+knitr::kable(result)
+```
+
+---
+
+## LIMIT：件数を制限
+
+**上位3件だけ表示**
+
+```sql
+SELECT product_name, amount
+FROM sales
+ORDER BY amount DESC
+LIMIT 3;
+```
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT product_name, amount
+FROM sales
+ORDER BY amount DESC
+LIMIT 3
+")
+knitr::kable(result)
+```
+
+---
+
+# 4. 実践：実務で使う構文
+
+## 集計関数
+
+データの合計や平均を計算する
+
+```sql
+SELECT
+  COUNT(*) as 件数,
+  SUM(amount) as 合計金額,
+  AVG(amount) as 平均金額,
+  MAX(amount) as 最高金額,
+  MIN(amount) as 最低金額
+FROM sales;
+```
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  COUNT(*) as 件数,
+  SUM(amount) as 合計金額,
+  AVG(amount) as 平均金額,
+  MAX(amount) as 最高金額,
+  MIN(amount) as 最低金額
+FROM sales
+")
+knitr::kable(result)
+```
+
+---
+
+## GROUP BY：グループ別集計
+
+**商品別の売上集計（ピボットテーブルのイメージ）**
+
+```sql
+SELECT
+  product_name as 商品名,
+  COUNT(*) as 販売件数,
+  SUM(amount) as 売上金額
+FROM sales
+GROUP BY product_name
+ORDER BY 売上金額 DESC;
+```
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  product_name as 商品名,
+  COUNT(*) as 販売件数,
+  SUM(amount) as 売上金額
+FROM sales
+GROUP BY product_name
+ORDER BY 売上金額 DESC
+")
+knitr::kable(result)
+```
+
+---
+
+## 実践例1：月別売上集計
+
+```sql
+SELECT
+  strftime('%Y-%m', sale_date) as 年月,
+  COUNT(*) as 販売件数,
+  SUM(amount) as 売上金額
+FROM sales
+GROUP BY strftime('%Y-%m', sale_date)
+ORDER BY 年月;
+```
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  strftime('%Y-%m', sale_date) as 年月,
+  COUNT(*) as 販売件数,
+  SUM(amount) as 売上金額
+FROM sales
+GROUP BY strftime('%Y-%m', sale_date)
+ORDER BY 年月
+")
+knitr::kable(result)
+```
+
+---
+
+## JOIN：テーブルの結合
+
+**VLOOKUPに相当する操作**
+
+売上テーブルに顧客情報を結合する
+
+```sql
+SELECT
+  s.product_name,
+  s.amount,
+  c.customer_name,
+  c.region
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id;
+```
+
+<div class="note">
+`s`と`c`はテーブルの別名（エイリアス）
+</div>
+
+---
+
+## JOIN結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  s.product_name,
+  s.amount,
+  c.customer_name,
+  c.region
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+")
+knitr::kable(head(result, 6))
+```
+
+---
+
+## 実践例2：地域別売上分析
+
+**JOINとGROUP BYの組み合わせ**
+
+```sql
+SELECT
+  c.region as 地域,
+  COUNT(*) as 販売件数,
+  SUM(s.amount) as 売上金額,
+  AVG(s.amount) as 平均単価
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.region
+ORDER BY 売上金額 DESC;
+```
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  c.region as 地域,
+  COUNT(*) as 販売件数,
+  SUM(s.amount) as 売上金額,
+  AVG(s.amount) as 平均単価
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.region
+ORDER BY 売上金額 DESC
+")
+knitr::kable(result)
+```
+
+---
+
+## 実践例3：顧客別売上ランキング
+
+```sql
+SELECT
+  c.customer_name as 顧客名,
+  c.region as 地域,
+  COUNT(*) as 購入回数,
+  SUM(s.amount) as 累計購入額
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.customer_name, c.region
+ORDER BY 累計購入額 DESC;
+```
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  c.customer_name as 顧客名,
+  c.region as 地域,
+  COUNT(*) as 購入回数,
+  SUM(s.amount) as 累計購入額
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.customer_name, c.region
+ORDER BY 累計購入額 DESC
+")
+knitr::kable(result)
+```
+
+---
+
+## HAVING句：集計後の絞り込み
+
+**累計購入額が10万円以上の顧客のみ**
+
+```sql
+SELECT
+  c.customer_name as 顧客名,
+  SUM(s.amount) as 累計購入額
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.customer_name
+HAVING SUM(s.amount) >= 100000
+ORDER BY 累計購入額 DESC;
+```
+
+<div class="note">
+WHERE = 集計前の絞り込み / HAVING = 集計後の絞り込み
+</div>
+
+---
+
+## 実行結果
+
+```{r echo=FALSE}
+result <- dbGetQuery(con, "
+SELECT
+  c.customer_name as 顧客名,
+  SUM(s.amount) as 累計購入額
+FROM sales s
+JOIN customers c
+  ON s.customer_id = c.customer_id
+GROUP BY c.customer_name
+HAVING SUM(s.amount) >= 100000
+ORDER BY 累計購入額 DESC
+")
+knitr::kable(result)
+```
+
+---
+
+## SQL文の基本構造（まとめ）
+
+```sql
+SELECT 列名1, 列名2, 集計関数()     -- 何を表示するか
+FROM テーブル名                      -- どのテーブルから
+JOIN 他のテーブル                    -- 他のテーブルと結合
+  ON 結合条件                        -- 結合の条件
+WHERE 条件                           -- データを絞る（集計前）
+GROUP BY グループ化する列           -- グループ化
+HAVING 集計後の条件                  -- 集計結果を絞る
+ORDER BY 並び替える列               -- 並び替え
+LIMIT 件数;                          -- 表示件数制限
+```
+
+<div class="note">
+すべて書く必要はなく、必要な部分だけ使う
+</div>
+
+---
+
+## よく使うパターン集
+
+**1. 基本の抽出**
+```sql
+SELECT * FROM テーブル名 WHERE 条件;
+```
+
+**2. 集計**
+```sql
+SELECT 項目, COUNT(*), SUM(金額)
+FROM テーブル名 GROUP BY 項目;
+```
+
+**3. 結合して集計**
+```sql
+SELECT A.項目, SUM(B.金額)
+FROM テーブルA A
+JOIN テーブルB B ON A.id = B.id
+GROUP BY A.項目;
+```
+
+---
+
+## 実務での活用イメージ
+
+**定期レポート作成**
+- 毎週の売上レポート → SQL文を保存して再利用
+- 月次の顧客分析 → 自動実行も可能
+
+**アドホック分析**
+- 「先月、東京で10万円以上購入した顧客は？」
+- 「今四半期の商品別売上TOP10は？」
+
+**データの前処理**
+- Excelやダッシュボードツールに渡す前のデータ整形
+- 複数システムのデータ統合
+
+---
+
+## 次のステップ
+
+**学習リソース**
+1. SQL練習サイト（SQLBolt, W3Schools）
+2. 実際のデータベースで練習
+3. 業務データでの試行
+
+**実践のコツ**
+- 小さなクエリから始める
+- エラーを恐れない
+- まずは`SELECT`だけでOK
+- 徐々に`JOIN`や`GROUP BY`を追加
+
+---
+
+## まとめ
+
+1. **SQLはデータへの質問言語** - プログラミングではなく、データとの対話
+2. **Excelの延長で理解できる** - フィルター、並び替え、ピボットの発展版
+3. **基本は5つの要素** - SELECT, FROM, WHERE, GROUP BY, ORDER BY
+4. **実務では組み合わせて使う** - JOIN + GROUP BYなど
+
+<div class="centered" style="margin-top: 50px; font-size: 1.2em;">
+**今日から少しずつ、SQLでデータ分析の幅を広げましょう！**
+</div>
+
+---
+
+## Q&A / 質疑応答
+
+<div class="centered" style="margin-top: 100px; font-size: 2em;">
+ご質問はありますか？
+</div>
+
+```{r include=FALSE}
+# データベース接続のクリーンアップ
+dbDisconnect(con)
+```

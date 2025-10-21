@@ -1,0 +1,19 @@
+# R関連
+.Rhistory
+.RData
+.Rproj.user
+*.Rproj
+
+# 生成されたファイル
+*.html
+*_files/
+*_cache/
+
+# OS関連
+.DS_Store
+Thumbs.db
+
+# 一時ファイル
+*~
+*.swp
+*.swo
